@@ -87,7 +87,8 @@ async function loadSources() {
     fetchSourceSafe("/api/sources/sounds"),
   ]);
   const apps = await fetchSourceSafe("/api/sources/apps");
-  sources = { voicemeeterStrips, voicemeeterBuses, monitors, steamGames, sounds, apps };
+  const wizBulbs = await fetchSourceSafe("/api/sources/wiz-bulbs");
+  sources = { voicemeeterStrips, voicemeeterBuses, monitors, steamGames, sounds, apps, wizBulbs };
 }
 
 async function loadConfig() {
@@ -934,6 +935,14 @@ function makeDefaultValueField(params, setParam) {
   return row;
 }
 
+// WiZ: tek ampul ya da hepsi; params.bulbs bos = tumu
+function makeWizBulbField(params, setParam) {
+  const options = [{ value: "", label: "Tümü" }].concat(
+    (sources.wizBulbs || []).map((b) => ({ value: b.ip, label: b.room ? `${b.name} (${b.room})` : b.name }))
+  );
+  return makeSelectField("Işık", options, (params.bulbs || [])[0] || "", (val) => setParam("bulbs", val ? [val] : []));
+}
+
 function makeMonitorField(params, setParam) {
   const options = sources.monitors.length
     ? sources.monitors.map((m) => ({ value: m.index, label: m.label }))
@@ -1049,9 +1058,12 @@ function makeActionParamsFieldsFor(button, setParam) {
     case "discord_stop_share":
     case "discord_leave_channel":
     case "discord_camera_toggle":
+      break;
     case "wiz_toggle":
+      container.appendChild(makeWizBulbField(params, setParam));
       break;
     case "wiz_brightness":
+      container.appendChild(makeWizBulbField(params, setParam));
       container.appendChild(makeTextField("Parlaklık (10-100)", String(params.dimming ?? 50), (val) => setParam("dimming", parseInt(val, 10) || 50)));
       break;
     case "discord_join_channel":

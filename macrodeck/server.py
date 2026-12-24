@@ -31,6 +31,7 @@ from .sources import find_local_steam_image, list_monitors, list_start_menu_apps
 from .state import generate_pin, compute_diff
 from .actions.context import ActionContext
 from .actions.registry import dispatch
+from .actions import wiz as wiz_actions
 from .ws import ConnectionManager
 
 DEFAULT_PORT = 8765
@@ -356,6 +357,11 @@ def create_app(
     def get_steam_games(request: Request, token: str | None = None):
         _require_auth(request, token)
         return list_steam_games()
+
+    @app.get("/api/sources/wiz-bulbs")
+    def get_wiz_bulbs(request: Request, token: str | None = None):
+        _require_auth(request, token)
+        return [{"name": b["name"], "room": b.get("room"), "ip": b["ip"]} for b in wiz_actions.bulbs()]
 
     @app.get("/api/icon/steam/{appid}")
     def get_steam_icon(appid: str, request: Request, token: str | None = None):

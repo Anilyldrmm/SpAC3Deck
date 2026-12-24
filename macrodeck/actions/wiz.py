@@ -13,13 +13,23 @@ from .registry import register
 _PORT = 38899
 
 
-def _load() -> tuple[bytes, list[str]]:
-    """Reads wiz.json from the app data dir: {"signing_key": "<32 hex>", "bulbs": ["ip", ...]}.
+def _load() -> tuple[bytes, list[dict]]:
+    """Reads wiz.json from the app data dir:
+    {"signing_key": "<32 hex>", "bulbs": [{"name": ..., "room": ..., "ip": ...}]}.
 
     The key comes from the WiZ app's "local integration" export (udp_signing_key).
+    shortcut: bulbs are stored by IP, if the router hands out a new IP, fix wiz.json or reserve the IP in DHCP.
     """
     cfg = json.loads((app_data_dir() / "wiz.json").read_text(encoding="utf-8"))
     return bytes.fromhex(cfg["signing_key"]), list(cfg["bulbs"])
+
+
+def bulbs() -> list[dict]:
+    """Configured bulbs, or [] when WiZ is not set up (the tray/configurator then hide WiZ)."""
+    try:
+        return _load()[1]
+    except (OSError, KeyError, ValueError):
+        return []
 
 
 def sign(key: bytes, method: str, params: dict) -> dict:
@@ -37,10 +47,15 @@ def _send(ip: str, msg: dict) -> dict:
         return json.loads(s.recvfrom(4096)[0])
 
 
-def _set_all(params: dict) -> None:
-    key, bulbs = _load()
+def _targets(ips: list[str] | None) -> tuple[bytes, list[str]]:
+    key, all_bulbs = _load()
+    known = [b["ip"] for b in all_bulbs]
+    return key, [ip for ip in known if not ips or ip in ips]
+
+
+def _set(key: bytes, ips: list[str], params: dict) -> None:
     errors = []
-    for ip in bulbs:
+    for ip in ips:
         try:
             reply = _send(ip, sign(key, "setPilot", params))
             if "error" in reply:
@@ -51,26 +66,36 @@ def _set_all(params: dict) -> None:
         raise RuntimeError("wiz: " + "; ".join(errors))
 
 
-def _any_on(bulbs: list[str]) -> bool:
-    for ip in bulbs:
+def _any_on(ips: list[str]) -> bool:
+    for ip in ips:
         try:
-            return bool(_send(ip, {"method": "getPilot", "params": {}})["result"]["state"])
+            if _send(ip, {"method": "getPilot", "params": {}})["result"]["state"]:
+                return True
         except (OSError, KeyError, ValueError):
             continue
     return False
+
+
+def toggle(ips: list[str] | None = None) -> None:
+    """If any target bulb is on, turn all targets off; otherwise turn them on. None = all bulbs."""
+    key, targets = _targets(ips)
+    _set(key, targets, {"state": not _any_on(targets)})
+
+
+def set_brightness(dimming: int, ips: list[str] | None = None) -> None:
+    key, targets = _targets(ips)
+    _set(key, targets, {"state": True, "dimming": max(10, min(100, int(dimming)))})  # WiZ accepts 10-100
 
 
 @register("wiz_toggle")
 def handle_wiz_toggle(params: dict, context, event: str):
     if event != "press":
         return
-    _, bulbs = _load()
-    _set_all({"state": not _any_on(bulbs)})
+    toggle(params.get("bulbs") or None)
 
 
 @register("wiz_brightness")
 def handle_wiz_brightness(params: dict, context, event: str):
     if event != "press":
         return
-    dimming = max(10, min(100, int(params.get("dimming") or 100)))  # WiZ accepts 10-100
-    _set_all({"state": True, "dimming": dimming})
+    set_brightness(params.get("dimming") or 100, params.get("bulbs") or None)

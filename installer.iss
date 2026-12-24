@@ -12,7 +12,7 @@
 ; Cikti: dist\installer\MacroDeckSetup.exe
 
 #define MyAppName "MacroDeck"
-#define MyAppVersion "1.0.33"
+#define MyAppVersion "1.0.34"
 #define MyAppExeName "MacroDeck.exe"
 #define MyAppMutex "Global\MacroDeck_SingleInstance"
 
