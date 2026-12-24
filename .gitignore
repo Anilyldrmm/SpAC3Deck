@@ -11,3 +11,5 @@ dist/
 MacroDeck-win64.zip
 SHA256SUMS.txt
 docs/
+
+config/wiz.json

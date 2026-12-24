@@ -4,8 +4,9 @@ const TOKEN = new URLSearchParams(window.location.search).get("token");
 const CATEGORY_ICONS = {
   "Uygulama & Oyun": "gamepad-2", "Ses (Voicemeeter)": "sliders-horizontal", "Discord": "headset",
   "Medya": "music", "Soundboard": "audio-lines", "Makro": "workflow", "Genel": "settings",
+  "Işıklar (WiZ)": "lightbulb",
 };
-const CATEGORIES = ["Uygulama & Oyun", "Ses (Voicemeeter)", "Discord", "Medya", "Soundboard", "Makro", "Genel"];
+const CATEGORIES = ["Uygulama & Oyun", "Ses (Voicemeeter)", "Discord", "Medya", "Soundboard", "Işıklar (WiZ)", "Makro", "Genel"];
 
 function iconifyUrl(name) {
   return `https://api.iconify.design/lucide/${name}.svg?color=%23d6d6da`;
@@ -35,6 +36,8 @@ const ACTION_DEFS = {
   media_volume_up: { label: "Ses Artır", icon: iconifyUrl("volume-2"), category: "Medya", action: "hotkey", defaultParams: () => ({ keys: ["volume up"] }) },
   media_volume_down: { label: "Ses Azalt", icon: iconifyUrl("volume-1"), category: "Medya", action: "hotkey", defaultParams: () => ({ keys: ["volume down"] }) },
   play_sound: { label: "Ses Efekti Çal", icon: iconifyUrl("disc"), category: "Soundboard", defaultParams: () => ({ file: "" }) },
+  wiz_toggle: { label: "Işıkları Aç/Kapat", icon: iconifyUrl("lightbulb"), category: "Işıklar (WiZ)", defaultParams: () => ({}) },
+  wiz_brightness: { label: "Işık Parlaklığı", icon: iconifyUrl("sun"), category: "Işıklar (WiZ)", defaultParams: () => ({ dimming: 50 }) },
   macro: { label: "Kombinasyon", icon: iconifyUrl("workflow"), category: "Makro", defaultParams: () => ({ steps: [] }) },
   hotkey: { label: "Kısayol Tuşu", icon: iconifyUrl("keyboard"), category: "Genel", defaultParams: () => ({ keys: [] }) },
   hotkey_hold: { label: "Bas-Tut Tuşu", icon: iconifyUrl("timer"), category: "Genel", defaultParams: () => ({ keys: [] }) },
@@ -1046,6 +1049,10 @@ function makeActionParamsFieldsFor(button, setParam) {
     case "discord_stop_share":
     case "discord_leave_channel":
     case "discord_camera_toggle":
+    case "wiz_toggle":
+      break;
+    case "wiz_brightness":
+      container.appendChild(makeTextField("Parlaklık (10-100)", String(params.dimming ?? 50), (val) => setParam("dimming", parseInt(val, 10) || 50)));
       break;
     case "discord_join_channel":
       container.appendChild(makeTextField("Sunucu (Guild) ID", params.guild_id || "", (val) => setParam("guild_id", val)));
