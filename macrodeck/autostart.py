@@ -32,7 +32,7 @@ def set_enabled(enabled: bool) -> None:
         return
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         if enabled:
-            winreg.SetValueEx(key, _VALUE_NAME, 0, winreg.REG_SZ, f'"{sys.executable}"')
+            winreg.SetValueEx(key, _VALUE_NAME, 0, winreg.REG_SZ, f'"{sys.executable}" --tray')
         else:
             try:
                 winreg.DeleteValue(key, _VALUE_NAME)

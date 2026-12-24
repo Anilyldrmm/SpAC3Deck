@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import socket
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -334,7 +335,9 @@ def main() -> None:
         ).start()
 
     lifecycle.create_keepalive_window()
-    lifecycle.open_configurator()
+    # --tray: Windows acilisi ve otomatik guncelleme sonrasi pencere acmadan tray'de basla
+    if "--tray" not in sys.argv:
+        lifecycle.open_configurator()
     webview.start()  # tek GUI dongusu, main thread
 
     if not lifecycle.is_quitting:

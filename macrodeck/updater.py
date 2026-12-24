@@ -184,7 +184,7 @@ def build_apply_script(staging: Path, target: Path, exe_name: str, pid: int) -> 
         "  goto wait\r\n"
         ")\r\n"
         f'robocopy "{staging}" "{target}" /E /IS /IT /R:3 /W:1 >nul\r\n'
-        f'start "" "{exe_path}"\r\n'
+        f'start "" "{exe_path}" --tray\r\n'
         f'rmdir /s /q "{staging}"\r\n'
         'del "%~f0"\r\n'
     )
