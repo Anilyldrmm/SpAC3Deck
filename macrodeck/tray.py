@@ -25,7 +25,7 @@ def _wiz_menu() -> pystray.Menu | None:
     tray thread'ini dusurmesin diye loglanir."""
     from .actions import wiz
 
-    bulbs = wiz.bulbs()
+    bulbs = [b for b in wiz.bulbs() if b.get("tray", True)]  # wiz.json'da "tray": false olanlar menude yok
     if not bulbs:
         return None
 
@@ -43,7 +43,9 @@ def _wiz_menu() -> pystray.Menu | None:
             *(pystray.MenuItem(f"Parlaklık %{d}", run(wiz.set_brightness, d, ips)) for d in (25, 50, 75, 100)),
         )
 
-    items = [pystray.MenuItem("Tümü", bulb_menu(None))]
+    if len(bulbs) == 1:  # tek ampul: ara menu yok, Isiklar > Ac/Kapat
+        return bulb_menu([bulbs[0]["ip"]])
+    items = [pystray.MenuItem("Tümü", bulb_menu([b["ip"] for b in bulbs]))]
     for b in bulbs:
         label = f"{b['name']} ({b['room']})" if b.get("room") else b["name"]
         items.append(pystray.MenuItem(label, bulb_menu([b["ip"]])))
