@@ -534,3 +534,30 @@ def test_stuck_up_key_does_not_fire_up_when_down_key_pressed():
     keyboard.fire("f14", "up")
 
     assert backend.gain[0] == -20.0
+
+
+def test_right_shift_routes_knob_to_wiz_instead_of_volume(monkeypatch):
+    from macrodeck.actions import wiz
+
+    calls = []
+    monkeypatch.setattr(wiz, "bulbs", lambda: [{"ip": "1.1.1.1"}, {"ip": "2.2.2.2", "tray": False}])
+    monkeypatch.setattr(wiz, "step_brightness", lambda delta, ips: calls.append(("step", delta, ips)))
+    monkeypatch.setattr(wiz, "toggle", lambda ips: calls.append(("toggle", ips)))
+    config = DeckConfig(media_keys=MediaKeysConfig(
+        enabled=True, up_keys=["f13"], down_keys=["f14"], mute_keys=["f20"], step_db=1.0,
+    ))
+    keyboard = FakeKeyboard()
+    listener, backend, _ = make_listener(config, keyboard_module=keyboard)
+    listener.start()
+
+    keyboard.fire("right shift", "down")
+    keyboard.fire("f13", "down")
+    keyboard.fire("f13", "up")
+    keyboard.fire("f20", "down")
+    keyboard.fire("f20", "up")
+    keyboard.fire("right shift", "up")
+    keyboard.fire("f14", "down")
+    listener._wiz_pool.shutdown(wait=True)
+
+    assert calls == [("step", 10, ["1.1.1.1"]), ("toggle", ["1.1.1.1"])]
+    assert backend.gain.get(0) == -1.0  # shift birakilinca knob yine sesi ayarlar

@@ -3,10 +3,12 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 import keyboard as _default_keyboard_module
 
+from .actions import wiz
 from .config import DeckConfig
 
 logger = logging.getLogger(__name__)
@@ -24,6 +26,9 @@ _HANDLER_NAMES = {
 # etiket alinamadiginda (Voicemeeter baglantisi yok, kanal adi bos) ne kadar
 # sure sonra tekrar sorulacagi - her tus basisinda list_strips cagirmadan
 LABEL_RETRY_SECONDS = 30.0
+# basili tutulunca knob ses yerine WiZ isigini kontrol eder
+WIZ_MODIFIER = "right shift"
+WIZ_STEP = 10  # knob tik basina parlaklik yuzdesi
 
 
 def _resolve_bindings(media_keys) -> dict[str, set[str]]:
@@ -83,6 +88,9 @@ class MediaKeyListener:
         self._last_gain: dict[tuple[str, int], float] = {}
         self._label_lock = threading.Lock()
         self._label_lookups: set[tuple[str, int]] = set()
+        self._wiz_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="macrodeck-wiz")
+        self._wiz_lock = threading.Lock()
+        self._wiz_delta = 0
 
     def start(self) -> None:
         if not self._get_config().media_keys.enabled:
@@ -122,7 +130,35 @@ class MediaKeyListener:
         bindings = _resolve_bindings(self._get_config().media_keys)
         for action, required in bindings.items():
             if name in required and required <= self._pressed:
-                getattr(self, _HANDLER_NAMES[action])()
+                if WIZ_MODIFIER in self._pressed:
+                    self._on_wiz(action)
+                else:
+                    getattr(self, _HANDLER_NAMES[action])()
+
+    def _on_wiz(self, action: str) -> None:
+        """Sag shift basiliyken knob WiZ ampullerini kontrol eder (ses degismez).
+        UDP cagrisi hook thread'ini bloklamasin diye tek worker'a atilir; hizli
+        cevrilen knob'un adimlari toplanip tek komutla gonderilir."""
+        if action == "mute":
+            self._wiz_pool.submit(self._run_wiz, wiz.toggle)
+            return
+        with self._wiz_lock:
+            self._wiz_delta += WIZ_STEP if action == "up" else -WIZ_STEP
+        self._wiz_pool.submit(self._flush_wiz_delta)
+
+    def _flush_wiz_delta(self) -> None:
+        with self._wiz_lock:
+            delta, self._wiz_delta = self._wiz_delta, 0
+        if delta:
+            self._run_wiz(wiz.step_brightness, delta)
+
+    def _run_wiz(self, fn, *args) -> None:
+        # tepside secili ampuller (wiz.json "tray": false olmayanlar); hic yoksa hepsi
+        ips = [b["ip"] for b in wiz.bulbs() if b.get("tray", True)] or None
+        try:
+            fn(*args, ips)
+        except Exception as exc:
+            logger.warning("wiz komutu basarisiz: %s", exc)
 
     def _on_volume_up(self) -> None:
         self._apply_step(1)

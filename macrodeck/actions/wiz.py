@@ -87,6 +87,19 @@ def set_brightness(dimming: int, ips: list[str] | None = None) -> None:
     _set(key, targets, {"state": True, "dimming": max(10, min(100, int(dimming)))})  # WiZ accepts 10-100
 
 
+def step_brightness(delta: int, ips: list[str] | None = None) -> None:
+    """Relative dimming change (keyboard knob): reads the first reachable bulb's current dimming."""
+    key, targets = _targets(ips)
+    current = 100
+    for ip in targets:
+        try:
+            current = int(_send(ip, {"method": "getPilot", "params": {}})["result"]["dimming"])
+            break
+        except (OSError, KeyError, ValueError):
+            continue
+    set_brightness(current + delta, targets)
+
+
 @register("wiz_toggle")
 def handle_wiz_toggle(params: dict, context, event: str):
     if event != "press":
